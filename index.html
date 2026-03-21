@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+<title>カレンダーよみかたフラッシュカード</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=BIZ+UDPGothic:wght@400;700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg:#fef3e8; --ink:#1a2a1a; --card:#ffffff;
+    --accent:#16a34a; --accent2:#ea580c;
+    --accent3:#ca8a04; --month-color:#16a34a; --day-color:#dc2626;
+    --ring:#bbf7d0; --radius:16px; --shadow:0 10px 30px rgba(0,0,0,.1);
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent }
+  html,body{ height:100% }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"BIZ UDPGothic","Noto Sans JP", system-ui, sans-serif;
+  }
+
+  body::before{
+    content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:
+      radial-gradient(circle at 10% 15%, rgba(22,163,74,.08) 0%, transparent 50%),
+      radial-gradient(circle at 90% 80%, rgba(234,88,12,.08) 0%, transparent 50%);
+  }
+
+  .wrap{ min-height:100dvh; display:grid; grid-template-rows:auto 1fr auto; position:relative; z-index:1 }
+
+  header{ text-align:center; padding:clamp(16px,2.5vw,28px) }
+  h1{
+    margin:0; font-family:'Fredoka One', cursive;
+    font-size:clamp(22px,4vw,40px); letter-spacing:.03em;
+    background: linear-gradient(135deg, var(--month-color) 0%, var(--day-color) 100%);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+  }
+  .subtitle{ font-size:clamp(13px,2vw,16px); color:#64748b; margin-top:4px }
+
+  .panel{ max-width:980px; margin:0 auto; padding:clamp(12px,2.4vw,28px) }
+  .group{ margin:clamp(8px,1.6vw,18px) 0 }
+  .group h2{
+    margin:.2em 0 .6em; font-size:clamp(15px,2.2vw,20px);
+    color:#334155; font-weight:700;
+  }
+  .group h2 span{ font-size:.8em; opacity:.6; margin-left:.4em }
+
+  .controls{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px }
+  .ctrl-btn{
+    border:2px solid var(--ring); border-radius:14px; background:#fff;
+    padding:.55em 1em; font-weight:800; font-size:clamp(14px,2vw,17px);
+    cursor:pointer; transition:.15s; color:var(--ink);
+  }
+  .ctrl-btn:hover{ background:#f0fdf4; transform:translateY(-1px) }
+  .ctrl-btn.clr-all{ border-color:#fca5a5; color:#dc2626 }
+
+  /* グループボタングリッド */
+  .grid-month{ display:grid; gap:10px; grid-template-columns:repeat(3,1fr) }
+  @media (min-width:540px){ .grid-month{ grid-template-columns:repeat(6,1fr) } }
+
+  .grid-day{ display:grid; gap:10px; grid-template-columns:repeat(3,1fr) }
+  @media (min-width:540px){ .grid-day{ grid-template-columns:repeat(6,1fr) } }
+
+  .btn{
+    border:2px solid var(--ring); border-radius:14px; background:#fff;
+    padding:.7em .5em; font-weight:800; font-size:clamp(13px,1.8vw,15px);
+    cursor:pointer; transition:.15s; text-align:center; color:var(--ink);
+    line-height:1.3;
+  }
+  .btn .lbl-num{ font-family:'Fredoka One', cursive; font-size:1.25em; letter-spacing:.04em; display:block }
+  .btn .lbl-ja{ font-size:.75em; opacity:.65; display:block }
+  .btn:hover{ background:#f0fdf4; transform:translateY(-1px) }
+  .btn.sel-month{ background:var(--month-color); color:#fff; border-color:var(--month-color); transform:scale(1.03) }
+  .btn.sel-day{ background:var(--day-color); color:#fff; border-color:var(--day-color); transform:scale(1.03) }
+
+  /* 出題順 */
+  .choices{ display:flex; gap:10px; flex-wrap:wrap }
+  .choice{ flex:1 1 100px }
+
+  .start{
+    display:block; width:min(400px,92vw); margin:18px auto 0;
+    background:linear-gradient(135deg,var(--month-color),var(--accent2));
+    color:#fff; border:none; border-radius:999px;
+    padding:14px 24px; font-size:clamp(20px,3vw,26px);
+    font-family:'Fredoka One', cursive; letter-spacing:.06em;
+    cursor:pointer; box-shadow:0 6px 24px rgba(22,163,74,.35);
+    transition:.2s;
+  }
+  .start:disabled{ opacity:.4; cursor:not-allowed; box-shadow:none }
+  .start:not(:disabled):hover{ transform:translateY(-2px); box-shadow:0 10px 30px rgba(22,163,74,.4) }
+
+  /* === プレイ画面 === */
+  .stage{
+    display:none; height:100dvh; width:100%; background:var(--card);
+    flex-direction:column; align-items:center; justify-content:center;
+    position:relative; overflow:hidden;
+  }
+  .stage.play{ display:flex }
+
+  /* 文字種バッジ */
+  .case-badge{
+    position:absolute; top:20px; left:50%; transform:translateX(-50%);
+    font-size:clamp(11px,2vw,13px); font-weight:700; letter-spacing:.08em;
+    padding:4px 14px; border-radius:999px; opacity:.7;
+  }
+  .case-badge.month{ background:#dcfce7; color:var(--month-color) }
+  .case-badge.day{ background:#fee2e2; color:var(--day-color) }
+
+  /* カード中央 */
+  .card-area{
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:clamp(8px,2.5vh,28px);
+    padding-bottom:80px;
+  }
+
+  .glyph{
+    font-family:'Fredoka One', cursive;
+    font-size:clamp(72px,20vw,200px); line-height:1.15;
+    user-select:none;
+    transition:opacity .08s;
+  }
+  .glyph.month{ color:var(--month-color) }
+  .glyph.day{ color:var(--day-color) }
+
+  .back-btn{
+    position:absolute; top:16px; left:16px;
+    background:#f1f5f9; color:#475569; border:none; border-radius:999px;
+    padding:8px 18px 8px 14px; font-size:clamp(13px,2vw,15px); font-weight:700;
+    cursor:pointer; display:flex; align-items:center; gap:5px;
+    transition:.15s; z-index:10;
+  }
+  .back-btn:hover{ background:#e2e8f0; transform:translateX(-2px) }
+
+  .yomi{
+    font-family:"BIZ UDPGothic","Noto Sans JP",sans-serif;
+    font-size:clamp(26px,6vw,64px); font-weight:900; letter-spacing:.06em;
+    opacity:0; pointer-events:none;
+    transition:opacity .25s ease, transform .25s ease;
+    transform:translateY(8px);
+    white-space:nowrap;
+    min-height:1.2em;
+  }
+  .yomi.visible{ opacity:1; transform:translateY(0); }
+  .yomi.month{ color:var(--month-color) }
+  .yomi.day{ color:var(--day-color) }
+
+  .progress-wrap{
+    position:absolute; bottom:48px; left:50%; transform:translateX(-50%);
+    width:min(320px,70vw); text-align:center;
+  }
+  .progress-bar{
+    height:6px; border-radius:99px; background:#e2e8f0; overflow:hidden; margin-bottom:8px;
+  }
+  .progress-fill{
+    height:100%; border-radius:99px;
+    background:linear-gradient(90deg,var(--month-color),var(--accent2));
+    transition:width .3s ease;
+  }
+  .hint{ font-size:clamp(12px,2.4vw,14px); color:#94a3b8 }
+
+  /* === 完了 === */
+  .done{ text-align:center; padding:24px }
+  .done h3{ font-family:'Fredoka One',cursive; font-size:clamp(24px,4vw,38px); margin:.2em 0 .4em; color:var(--accent) }
+  .row{ display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:16px }
+  .ghost{ background:#f1f5f9; color:var(--ink); border:none; border-radius:999px; padding:12px 22px; font-weight:800; font-size:16px; cursor:pointer }
+  .primary{ background:linear-gradient(135deg,var(--month-color),var(--accent2)); color:#fff; border:none; border-radius:999px; padding:12px 22px; font-weight:800; font-size:16px; cursor:pointer; box-shadow:0 4px 14px rgba(22,163,74,.3) }
+
+  /* === 印刷ボタン === */
+  .print-btn{
+    display:inline-flex; align-items:center; gap:6px;
+    border:2px solid #bbf7d0; border-radius:14px; background:#fff;
+    padding:.55em 1.1em; font-weight:800; font-size:clamp(14px,2vw,16px);
+    cursor:pointer; transition:.15s; color:#16a34a;
+  }
+  .print-btn:hover{ background:#f0fdf4; transform:translateY(-1px) }
+
+  /* === 印刷用一覧表 （画面では非表示） === */
+  #printChart{ display:none }
+
+  @media print{
+    @page{ size:A4 portrait; margin:12mm 10mm }
+    body{ background:#fff !important }
+    body::before{ display:none }
+    .wrap, header, .panel, #config, .stage, footer{ display:none !important }
+    #printChart{
+      display:block !important;
+      font-family:"BIZ UDPGothic","Noto Sans JP",sans-serif;
+      color:#111; font-size:11pt;
+    }
+    .pc-title{
+      text-align:center; font-size:16pt; font-weight:700;
+      margin-bottom:10mm; letter-spacing:.06em;
+    }
+    .pc-section{ margin-bottom:7mm }
+    .pc-section-title{
+      font-size:12pt; font-weight:700; margin-bottom:3mm;
+      padding:2mm 4mm; border-radius:4px;
+    }
+    .pc-section-title.month{ background:#dcfce7; color:#15803d }
+    .pc-section-title.day{ background:#fee2e2; color:#b91c1c }
+    .pc-grid{
+      display:grid; gap:2mm;
+      border:1px solid #ccc; border-radius:4px; overflow:hidden;
+    }
+    .pc-grid.cols4{ grid-template-columns:repeat(4,1fr) }
+    .pc-grid.cols5{ grid-template-columns:repeat(5,1fr) }
+    .pc-cell{
+      display:flex; align-items:center; gap:4mm;
+      padding:2.5mm 3mm; border:0.5px solid #e5e7eb;
+    }
+    .pc-cell .num{ font-size:13pt; font-weight:700; min-width:12mm; color:#1e3a5f }
+    .pc-cell.month .num{ color:#15803d }
+    .pc-cell.day   .num{ color:#b91c1c }
+    .pc-cell .read{ font-size:10pt; color:#374151 }
+    .pc-note{
+      margin-top:5mm; font-size:9pt; color:#555;
+      border-left:3px solid #fbbf24; padding:2mm 4mm; background:#fffbeb;
+      border-radius:0 4px 4px 0;
+    }
+    .pc-source{ text-align:right; font-size:8pt; color:#9ca3af; margin-top:6mm }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>カレンダー よみかた フラッシュカード</h1>
+    <p class="subtitle">月・日付の読み方を練習しよう</p>
+    <div style="margin-top:10px">
+      <button class="print-btn" onclick="window.print()">🖨️ 読み方一覧を印刷する</button>
+    </div>
+  </header>
+
+  <section class="panel" id="config">
+
+    <!-- ① 月グループ -->
+    <div class="group">
+      <h2>月をえらぶ <span>（複数OK）</span></h2>
+      <div class="controls">
+        <button class="ctrl-btn" id="selectAllMonth">ぜんぶ</button>
+        <button class="ctrl-btn clr-all" id="clearAllMonth">クリア</button>
+      </div>
+      <div class="grid-month" id="monthGrid">
+        <button class="btn" data-key="m1" data-type="month"><span class="lbl-num">１月</span><span class="lbl-ja">いちがつ</span></button>
+        <button class="btn" data-key="m2" data-type="month"><span class="lbl-num">２月</span><span class="lbl-ja">にがつ</span></button>
+        <button class="btn" data-key="m3" data-type="month"><span class="lbl-num">３月</span><span class="lbl-ja">さんがつ</span></button>
+        <button class="btn" data-key="m4" data-type="month"><span class="lbl-num">４月</span><span class="lbl-ja">しがつ</span></button>
+        <button class="btn" data-key="m5" data-type="month"><span class="lbl-num">５月</span><span class="lbl-ja">ごがつ</span></button>
+        <button class="btn" data-key="m6" data-type="month"><span class="lbl-num">６月</span><span class="lbl-ja">ろくがつ</span></button>
+        <button class="btn" data-key="m7" data-type="month"><span class="lbl-num">７月</span><span class="lbl-ja">しちがつ</span></button>
+        <button class="btn" data-key="m8" data-type="month"><span class="lbl-num">８月</span><span class="lbl-ja">はちがつ</span></button>
+        <button class="btn" data-key="m9" data-type="month"><span class="lbl-num">９月</span><span class="lbl-ja">くがつ</span></button>
+        <button class="btn" data-key="m10" data-type="month"><span class="lbl-num">１０月</span><span class="lbl-ja">じゅうがつ</span></button>
+        <button class="btn" data-key="m11" data-type="month"><span class="lbl-num">１１月</span><span class="lbl-ja">じゅういちがつ</span></button>
+        <button class="btn" data-key="m12" data-type="month"><span class="lbl-num">１２月</span><span class="lbl-ja">じゅうにがつ</span></button>
+      </div>
+    </div>
+
+    <!-- ② 日付グループ -->
+    <div class="group">
+      <h2>日付をえらぶ <span>（複数OK）</span></h2>
+      <div class="controls">
+        <button class="ctrl-btn" id="selectAllDay">ぜんぶ</button>
+        <button class="ctrl-btn clr-all" id="clearAllDay">クリア</button>
+        <button class="ctrl-btn" id="selectSpecial" style="border-color:#fde68a;color:#92400e">とくべつな読み方</button>
+      </div>
+      <div class="grid-day" id="dayGrid">
+        <button class="btn" data-key="d1" data-type="day"><span class="lbl-num">１日</span><span class="lbl-ja">ついたち</span></button>
+        <button class="btn" data-key="d2" data-type="day"><span class="lbl-num">２日</span><span class="lbl-ja">ふつか</span></button>
+        <button class="btn" data-key="d3" data-type="day"><span class="lbl-num">３日</span><span class="lbl-ja">みっか</span></button>
+        <button class="btn" data-key="d4" data-type="day"><span class="lbl-num">４日</span><span class="lbl-ja">よっか</span></button>
+        <button class="btn" data-key="d5" data-type="day"><span class="lbl-num">５日</span><span class="lbl-ja">いつか</span></button>
+        <button class="btn" data-key="d6" data-type="day"><span class="lbl-num">６日</span><span class="lbl-ja">むいか</span></button>
+        <button class="btn" data-key="d7" data-type="day"><span class="lbl-num">７日</span><span class="lbl-ja">なのか</span></button>
+        <button class="btn" data-key="d8" data-type="day"><span class="lbl-num">８日</span><span class="lbl-ja">ようか</span></button>
+        <button class="btn" data-key="d9" data-type="day"><span class="lbl-num">９日</span><span class="lbl-ja">ここのか</span></button>
+        <button class="btn" data-key="d10" data-type="day"><span class="lbl-num">１０日</span><span class="lbl-ja">とおか</span></button>
+        <button class="btn" data-key="d11" data-type="day"><span class="lbl-num">１１日</span><span class="lbl-ja">じゅういちにち</span></button>
+        <button class="btn" data-key="d12" data-type="day"><span class="lbl-num">１２日</span><span class="lbl-ja">じゅうににち</span></button>
+        <button class="btn" data-key="d13" data-type="day"><span class="lbl-num">１３日</span><span class="lbl-ja">じゅうさんにち</span></button>
+        <button class="btn" data-key="d14" data-type="day"><span class="lbl-num">１４日</span><span class="lbl-ja">じゅうよっか</span></button>
+        <button class="btn" data-key="d15" data-type="day"><span class="lbl-num">１５日</span><span class="lbl-ja">じゅうごにち</span></button>
+        <button class="btn" data-key="d16" data-type="day"><span class="lbl-num">１６日</span><span class="lbl-ja">じゅうろくにち</span></button>
+        <button class="btn" data-key="d17" data-type="day"><span class="lbl-num">１７日</span><span class="lbl-ja">じゅうしちにち</span></button>
+        <button class="btn" data-key="d18" data-type="day"><span class="lbl-num">１８日</span><span class="lbl-ja">じゅうはちにち</span></button>
+        <button class="btn" data-key="d19" data-type="day"><span class="lbl-num">１９日</span><span class="lbl-ja">じゅうくにち</span></button>
+        <button class="btn" data-key="d20" data-type="day"><span class="lbl-num">２０日</span><span class="lbl-ja">はつか</span></button>
+        <button class="btn" data-key="d21" data-type="day"><span class="lbl-num">２１日</span><span class="lbl-ja">にじゅういちにち</span></button>
+        <button class="btn" data-key="d22" data-type="day"><span class="lbl-num">２２日</span><span class="lbl-ja">にじゅうににち</span></button>
+        <button class="btn" data-key="d23" data-type="day"><span class="lbl-num">２３日</span><span class="lbl-ja">にじゅうさんにち</span></button>
+        <button class="btn" data-key="d24" data-type="day"><span class="lbl-num">２４日</span><span class="lbl-ja">にじゅうよっか</span></button>
+        <button class="btn" data-key="d25" data-type="day"><span class="lbl-num">２５日</span><span class="lbl-ja">にじゅうごにち</span></button>
+        <button class="btn" data-key="d26" data-type="day"><span class="lbl-num">２６日</span><span class="lbl-ja">にじゅうろくにち</span></button>
+        <button class="btn" data-key="d27" data-type="day"><span class="lbl-num">２７日</span><span class="lbl-ja">にじゅうしちにち</span></button>
+        <button class="btn" data-key="d28" data-type="day"><span class="lbl-num">２８日</span><span class="lbl-ja">にじゅうはちにち</span></button>
+        <button class="btn" data-key="d29" data-type="day"><span class="lbl-num">２９日</span><span class="lbl-ja">にじゅうくにち</span></button>
+        <button class="btn" data-key="d30" data-type="day"><span class="lbl-num">３０日</span><span class="lbl-ja">さんじゅうにち</span></button>
+        <button class="btn" data-key="d31" data-type="day"><span class="lbl-num">３１日</span><span class="lbl-ja">さんじゅういちにち</span></button>
+      </div>
+    </div>
+
+    <!-- ③ 出題順 -->
+    <div class="group">
+      <h2>出題順</h2>
+      <div class="choices" id="orderRow">
+        <button class="btn choice sel-month" data-order="seq">じゅんばん</button>
+        <button class="btn choice" data-order="rand">ランダム</button>
+      </div>
+    </div>
+
+    <!-- ④ 読み上げ -->
+    <div class="group">
+      <h2>よみあげ</h2>
+      <div class="choices" id="readRow">
+        <button class="btn choice sel-month" data-read="off">なし</button>
+        <button class="btn choice" data-read="on">あり</button>
+      </div>
+      <small style="opacity:.6;font-size:13px">「あり」のとき：答えが表示されたときに読み上げます。</small>
+    </div>
+
+    <button class="start" id="startBtn" disabled>スタート！</button>
+  </section>
+
+  <section class="stage" id="stage" aria-live="polite">
+    <button class="back-btn" id="backBtn">&#8592; もどる</button>
+    <div class="case-badge" id="caseBadge"></div>
+    <div class="card-area">
+      <div class="glyph" id="glyph"></div>
+      <div class="yomi" id="yomi"></div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+      <div class="hint" id="hintText">タップでよみかたを見る</div>
+    </div>
+  </section>
+
+  <footer class="panel" style="text-align:center;opacity:.5">
+    <small>© 特別支援教材開発研究所</small>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  const monthGrid = $('monthGrid');
+  const dayGrid   = $('dayGrid');
+  const orderRow  = $('orderRow');
+  const startBtn  = $('startBtn');
+  const config    = $('config');
+  const stage     = $('stage');
+  let glyph        = $('glyph');
+  let yomi         = $('yomi');
+  let caseBadge    = $('caseBadge');
+  let progressFill = $('progressFill');
+  let hintText     = $('hintText');
+
+  // ===== データ =====
+  const MONTHS = {
+    m1: {q:'１月', a:'いちがつ', type:'month'},
+    m2: {q:'２月', a:'にがつ', type:'month'},
+    m3: {q:'３月', a:'さんがつ', type:'month'},
+    m4: {q:'４月', a:'しがつ', type:'month'},
+    m5: {q:'５月', a:'ごがつ', type:'month'},
+    m6: {q:'６月', a:'ろくがつ', type:'month'},
+    m7: {q:'７月', a:'しちがつ', type:'month'},
+    m8: {q:'８月', a:'はちがつ', type:'month'},
+    m9: {q:'９月', a:'くがつ', type:'month'},
+    m10:{q:'１０月', a:'じゅうがつ', type:'month'},
+    m11:{q:'１１月', a:'じゅういちがつ', type:'month'},
+    m12:{q:'１２月', a:'じゅうにがつ', type:'month'},
+  };
+
+  const DAYS = {
+    d1: {q:'１日',  a:'ついたち', type:'day'},
+    d2: {q:'２日',  a:'ふつか',   type:'day'},
+    d3: {q:'３日',  a:'みっか',   type:'day'},
+    d4: {q:'４日',  a:'よっか',   type:'day'},
+    d5: {q:'５日',  a:'いつか',   type:'day'},
+    d6: {q:'６日',  a:'むいか',   type:'day'},
+    d7: {q:'７日',  a:'なのか',   type:'day'},
+    d8: {q:'８日',  a:'ようか',   type:'day'},
+    d9: {q:'９日',  a:'ここのか', type:'day'},
+    d10:{q:'１０日', a:'とおか',  type:'day'},
+    d11:{q:'１１日', a:'じゅういちにち', type:'day'},
+    d12:{q:'１２日', a:'じゅうににち',   type:'day'},
+    d13:{q:'１３日', a:'じゅうさんにち', type:'day'},
+    d14:{q:'１４日', a:'じゅうよっか',   type:'day'},
+    d15:{q:'１５日', a:'じゅうごにち',   type:'day'},
+    d16:{q:'１６日', a:'じゅうろくにち', type:'day'},
+    d17:{q:'１７日', a:'じゅうしちにち', type:'day'},
+    d18:{q:'１８日', a:'じゅうはちにち', type:'day'},
+    d19:{q:'１９日', a:'じゅうくにち',   type:'day'},
+    d20:{q:'２０日', a:'はつか',         type:'day'},
+    d21:{q:'２１日', a:'にじゅういちにち', type:'day'},
+    d22:{q:'２２日', a:'にじゅうににち',   type:'day'},
+    d23:{q:'２３日', a:'にじゅうさんにち', type:'day'},
+    d24:{q:'２４日', a:'にじゅうよっか',   type:'day'},
+    d25:{q:'２５日', a:'にじゅうごにち',   type:'day'},
+    d26:{q:'２６日', a:'にじゅうろくにち', type:'day'},
+    d27:{q:'２７日', a:'にじゅうしちにち', type:'day'},
+    d28:{q:'２８日', a:'にじゅうはちにち', type:'day'},
+    d29:{q:'２９日', a:'にじゅうくにち',   type:'day'},
+    d30:{q:'３０日', a:'さんじゅうにち',   type:'day'},
+    d31:{q:'３１日', a:'さんじゅういちにち', type:'day'},
+  };
+
+  // とくべつな読み方（例外読み）のキー
+  const SPECIAL_DAYS = ['d1','d2','d3','d4','d5','d6','d7','d8','d9','d10','d14','d20','d24'];
+
+  // ===== 状態 =====
+  let selectedSet  = new Set();
+  let order        = 'seq';
+  let readMode     = 'off';
+  let deck         = [];
+  let index        = 0;
+  let running      = false;
+  let yomiRevealed = false;
+
+  const ALL_DATA = {...MONTHS, ...DAYS};
+
+  const updateStartEnabled = () => { startBtn.disabled = selectedSet.size === 0; };
+
+  const shuffle = arr => {
+    for(let i=arr.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [arr[i],arr[j]]=[arr[j],arr[i]];
+    }
+    return arr;
+  };
+
+  // ===== 読み上げ =====
+  const speak = text => {
+    try{
+      if(!text) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ja-JP';
+      u.rate = 0.85;
+      u.pitch = 1.0;
+      const voices = window.speechSynthesis.getVoices();
+      const voice = voices.find(v => v.lang.startsWith('ja')) || null;
+      if(voice) u.voice = voice;
+      speechSynthesis.speak(u);
+    }catch(e){}
+  };
+  window.speechSynthesis.onvoiceschanged = () => {};
+
+  const updateProgress = () => {
+    const pct = deck.length ? Math.round((index / deck.length)*100) : 0;
+    progressFill.style.width = pct + '%';
+    if(hintText) hintText.textContent = `${index + 1} / ${deck.length}　　タップでよみかたを見る`;
+  };
+
+  const showCard = () => {
+    const c = deck[index];
+    glyph.textContent = c.q;
+    glyph.className   = 'glyph ' + c.type;
+    caseBadge.textContent = c.type === 'month' ? '月' : '日付';
+    caseBadge.className   = 'case-badge ' + c.type;
+    yomiRevealed = false;
+    yomi.textContent = '';
+    yomi.className = 'yomi ' + c.type;
+    if(hintText) hintText.textContent = `${index + 1} / ${deck.length}　　タップでよみかたを見る`;
+    updateProgress();
+  };
+
+  const showYomi = () => {
+    const c = deck[index];
+    yomi.textContent = c.a;
+    yomi.classList.add('visible');
+    yomiRevealed = true;
+    if(hintText) hintText.textContent = 'もういちどタップでつぎへ';
+    if(readMode === 'on') speak(c.a);
+  };
+
+  // ===== 読み上げ切り替え =====
+  const readRow = $('readRow');
+  readRow.addEventListener('click', e => {
+    const btn = e.target.closest('button.btn'); if(!btn) return;
+    [...readRow.querySelectorAll('.btn')].forEach(b => b.classList.remove('sel-month'));
+    btn.classList.add('sel-month');
+    readMode = btn.dataset.read;
+  });
+
+  // ===== 月グループ選択 =====
+  monthGrid.addEventListener('click', e => {
+    const btn = e.target.closest('button.btn'); if(!btn) return;
+    const key = btn.dataset.key;
+    if(selectedSet.has(key)){
+      selectedSet.delete(key);
+      btn.classList.remove('sel-month');
+    }else{
+      selectedSet.add(key);
+      btn.classList.add('sel-month');
+    }
+    updateStartEnabled();
+  });
+
+  $('selectAllMonth').addEventListener('click', () => {
+    Object.keys(MONTHS).forEach(k => {
+      selectedSet.add(k);
+      monthGrid.querySelector(`[data-key="${k}"]`).classList.add('sel-month');
+    });
+    updateStartEnabled();
+  });
+  $('clearAllMonth').addEventListener('click', () => {
+    Object.keys(MONTHS).forEach(k => {
+      selectedSet.delete(k);
+      monthGrid.querySelector(`[data-key="${k}"]`).classList.remove('sel-month');
+    });
+    updateStartEnabled();
+  });
+
+  // ===== 日付グループ選択 =====
+  dayGrid.addEventListener('click', e => {
+    const btn = e.target.closest('button.btn'); if(!btn) return;
+    const key = btn.dataset.key;
+    if(selectedSet.has(key)){
+      selectedSet.delete(key);
+      btn.classList.remove('sel-day');
+    }else{
+      selectedSet.add(key);
+      btn.classList.add('sel-day');
+    }
+    updateStartEnabled();
+  });
+
+  $('selectAllDay').addEventListener('click', () => {
+    Object.keys(DAYS).forEach(k => {
+      selectedSet.add(k);
+      dayGrid.querySelector(`[data-key="${k}"]`).classList.add('sel-day');
+    });
+    updateStartEnabled();
+  });
+  $('clearAllDay').addEventListener('click', () => {
+    Object.keys(DAYS).forEach(k => {
+      selectedSet.delete(k);
+      dayGrid.querySelector(`[data-key="${k}"]`).classList.remove('sel-day');
+    });
+    updateStartEnabled();
+  });
+  $('selectSpecial').addEventListener('click', () => {
+    // まず全日付をクリア
+    Object.keys(DAYS).forEach(k => {
+      selectedSet.delete(k);
+      dayGrid.querySelector(`[data-key="${k}"]`).classList.remove('sel-day');
+    });
+    // とくべつな読み方だけ選択
+    SPECIAL_DAYS.forEach(k => {
+      selectedSet.add(k);
+      dayGrid.querySelector(`[data-key="${k}"]`).classList.add('sel-day');
+    });
+    updateStartEnabled();
+  });
+
+  // ===== 出題順 =====
+  orderRow.addEventListener('click', e => {
+    const btn = e.target.closest('button.btn'); if(!btn) return;
+    [...orderRow.querySelectorAll('.btn')].forEach(b => {
+      b.classList.remove('sel-month');
+    });
+    btn.classList.add('sel-month');
+    order = btn.dataset.order;
+  });
+
+  // ===== スタート =====
+  startBtn.addEventListener('click', () => {
+    if(selectedSet.size === 0) return;
+
+    // 選択されたキーを月→日の順（または追加順）で並べる
+    const allKeys = [...Object.keys(MONTHS), ...Object.keys(DAYS)];
+    const keys = allKeys.filter(k => selectedSet.has(k));
+    let pool = keys.map(k => ALL_DATA[k]);
+
+    deck  = order === 'rand' ? shuffle(pool) : pool;
+    index = 0;
+    running = true;
+    yomiRevealed = false;
+
+    config.style.display = 'none';
+    stage.classList.add('play');
+
+    glyph        = $('glyph')        || glyph;
+    yomi         = $('yomi')         || yomi;
+    caseBadge    = $('caseBadge')    || caseBadge;
+    progressFill = $('progressFill') || progressFill;
+    hintText     = $('hintText')     || hintText;
+
+    showCard();
+
+    const backBtn = $('backBtn');
+    if(backBtn) backBtn.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      location.reload();
+    });
+  });
+
+  // ===== タップ処理 =====
+  const advanceOrSpeak = () => {
+    if(!running) return;
+    if(!yomiRevealed){
+      showYomi();
+    }else{
+      goNext();
+    }
+  };
+
+  const goNext = () => {
+    index++;
+    if(index < deck.length){
+      yomiRevealed = false;
+      showCard();
+    }else{
+      finish();
+    }
+  };
+
+  stage.addEventListener('pointerdown', advanceOrSpeak);
+
+  // ===== 完了 =====
+  function finish(){
+    running = false;
+    stage.innerHTML = `
+      <div class="done">
+        <div style="font-size:clamp(60px,12vw,130px)">🎉</div>
+        <h3>おしまい！<br><span style="font-size:.75em;color:#ea580c">よくできました！</span></h3>
+        <p style="margin:.5em 0 1em;color:#475569">ぜんぶで <b>${deck.length}</b> まいのカードをれんしゅうしました。</p>
+        <div class="row">
+          <button class="ghost" id="again">もういっかい</button>
+          <button class="primary" id="back">もどる</button>
+        </div>
+      </div>`;
+
+    document.getElementById('again').onclick = () => {
+      stage.innerHTML = `
+        <button class="back-btn" id="backBtn">&#8592; もどる</button>
+        <div class="case-badge" id="caseBadge"></div>
+        <div class="card-area">
+          <div class="glyph" id="glyph"></div>
+          <div class="yomi" id="yomi"></div>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+          <div class="hint" id="hintText">タップでよみかたを見る</div>
+        </div>`;
+      glyph        = $('glyph');
+      yomi         = $('yomi');
+      caseBadge    = $('caseBadge');
+      progressFill = $('progressFill');
+      hintText     = $('hintText');
+      index = 0;
+      running = true;
+      yomiRevealed = false;
+      if(order === 'rand') shuffle(deck);
+      showCard();
+      const bb = $('backBtn');
+      if(bb) bb.addEventListener('pointerdown', e => { e.stopPropagation(); location.reload(); });
+    };
+    document.getElementById('back').onclick = () => location.reload();
+  }
+})();
+</script>
+
+<!-- 印刷専用一覧表：.wrap の外に置くことで印刷時に表示される -->
+<div id="printChart">
+  <div class="pc-title">カレンダーの読み方 一覧表</div>
+  <div class="pc-section">
+    <div class="pc-section-title month">月の読み方</div>
+    <div class="pc-grid cols4">
+      <div class="pc-cell month"><span class="num">１月</span><span class="read">いちがつ</span></div>
+      <div class="pc-cell month"><span class="num">２月</span><span class="read">にがつ</span></div>
+      <div class="pc-cell month"><span class="num">３月</span><span class="read">さんがつ</span></div>
+      <div class="pc-cell month"><span class="num">４月</span><span class="read">しがつ</span></div>
+      <div class="pc-cell month"><span class="num">５月</span><span class="read">ごがつ</span></div>
+      <div class="pc-cell month"><span class="num">６月</span><span class="read">ろくがつ</span></div>
+      <div class="pc-cell month"><span class="num">７月</span><span class="read">しちがつ</span></div>
+      <div class="pc-cell month"><span class="num">８月</span><span class="read">はちがつ</span></div>
+      <div class="pc-cell month"><span class="num">９月</span><span class="read">くがつ</span></div>
+      <div class="pc-cell month"><span class="num">１０月</span><span class="read">じゅうがつ</span></div>
+      <div class="pc-cell month"><span class="num">１１月</span><span class="read">じゅういちがつ</span></div>
+      <div class="pc-cell month"><span class="num">１２月</span><span class="read">じゅうにがつ</span></div>
+    </div>
+  </div>
+  <div class="pc-section">
+    <div class="pc-section-title day">日付の読み方</div>
+    <div class="pc-grid cols5">
+      <div class="pc-cell day"><span class="num">１日</span><span class="read">ついたち</span></div>
+      <div class="pc-cell day"><span class="num">２日</span><span class="read">ふつか</span></div>
+      <div class="pc-cell day"><span class="num">３日</span><span class="read">みっか</span></div>
+      <div class="pc-cell day"><span class="num">４日</span><span class="read">よっか</span></div>
+      <div class="pc-cell day"><span class="num">５日</span><span class="read">いつか</span></div>
+      <div class="pc-cell day"><span class="num">６日</span><span class="read">むいか</span></div>
+      <div class="pc-cell day"><span class="num">７日</span><span class="read">なのか</span></div>
+      <div class="pc-cell day"><span class="num">８日</span><span class="read">ようか</span></div>
+      <div class="pc-cell day"><span class="num">９日</span><span class="read">ここのか</span></div>
+      <div class="pc-cell day"><span class="num">１０日</span><span class="read">とおか</span></div>
+      <div class="pc-cell day"><span class="num">１１日</span><span class="read">じゅういちにち</span></div>
+      <div class="pc-cell day"><span class="num">１２日</span><span class="read">じゅうににち</span></div>
+      <div class="pc-cell day"><span class="num">１３日</span><span class="read">じゅうさんにち</span></div>
+      <div class="pc-cell day"><span class="num">１４日</span><span class="read">じゅうよっか</span></div>
+      <div class="pc-cell day"><span class="num">１５日</span><span class="read">じゅうごにち</span></div>
+      <div class="pc-cell day"><span class="num">１６日</span><span class="read">じゅうろくにち</span></div>
+      <div class="pc-cell day"><span class="num">１７日</span><span class="read">じゅうしちにち</span></div>
+      <div class="pc-cell day"><span class="num">１８日</span><span class="read">じゅうはちにち</span></div>
+      <div class="pc-cell day"><span class="num">１９日</span><span class="read">じゅうくにち</span></div>
+      <div class="pc-cell day"><span class="num">２０日</span><span class="read">はつか</span></div>
+      <div class="pc-cell day"><span class="num">２１日</span><span class="read">にじゅういちにち</span></div>
+      <div class="pc-cell day"><span class="num">２２日</span><span class="read">にじゅうににち</span></div>
+      <div class="pc-cell day"><span class="num">２３日</span><span class="read">にじゅうさんにち</span></div>
+      <div class="pc-cell day"><span class="num">２４日</span><span class="read">にじゅうよっか</span></div>
+      <div class="pc-cell day"><span class="num">２５日</span><span class="read">にじゅうごにち</span></div>
+      <div class="pc-cell day"><span class="num">２６日</span><span class="read">にじゅうろくにち</span></div>
+      <div class="pc-cell day"><span class="num">２７日</span><span class="read">にじゅうしちにち</span></div>
+      <div class="pc-cell day"><span class="num">２８日</span><span class="read">にじゅうはちにち</span></div>
+      <div class="pc-cell day"><span class="num">２９日</span><span class="read">にじゅうくにち</span></div>
+      <div class="pc-cell day"><span class="num">３０日</span><span class="read">さんじゅうにち</span></div>
+      <div class="pc-cell day"><span class="num">３１日</span><span class="read">さんじゅういちにち</span></div>
+    </div>
+  </div>
+  <div class="pc-note">
+    ※ １７日・２７日 は「じゅうしちにち」「にじゅうしちにち」と読みますが、１１日・２１日とまぎらわしいため、「じゅうななにち」「にじゅうななにち」と読む場合もあります。
+  </div>
+
+</div>
+</body>
+</html>
