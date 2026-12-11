@@ -12,7 +12,7 @@
   :root{
     --bg:#fef3e8; --ink:#1a2a1a; --card:#ffffff;
     --accent:#16a34a; --accent2:#ea580c;
-    --accent3:#ca8a04; --month-color:#16a34a; --day-color:#dc2626;
+    --accent3:#ca8a04; --month-color:#16a34a; --day-color:#dc2626; --week-color:#2563eb;
     --ring:#bbf7d0;
     /* 教科書体：Windowsは「UD デジタル 教科書体」（標準搭載）、iPad・Chromebook等は Klee One（Webフォント） */
     --kyokasho:"UD デジタル 教科書体 NK-B","UD Digi Kyokasho NK-B","UD デジタル 教科書体 NK-R","UD Digi Kyokasho NK-R","Klee One","BIZ UDPGothic",sans-serif; --radius:16px; --shadow:0 10px 30px rgba(0,0,0,.1);
@@ -66,6 +66,9 @@
   .grid-day{ display:grid; gap:10px; grid-template-columns:repeat(3,1fr) }
   @media (min-width:540px){ .grid-day{ grid-template-columns:repeat(6,1fr) } }
 
+  .grid-week{ display:grid; gap:10px; grid-template-columns:repeat(4,1fr) }
+  @media (min-width:540px){ .grid-week{ grid-template-columns:repeat(7,1fr) } }
+
   .btn{
     border:2px solid var(--ring); border-radius:14px; background:#fff;
     padding:.7em .5em; font-weight:800; font-size:clamp(13px,1.8vw,15px);
@@ -76,6 +79,7 @@
   .btn .lbl-ja{ font-family:var(--kyokasho); font-weight:600; font-size:.8em; opacity:.65; display:block }
   .btn:hover{ background:#f0fdf4; transform:translateY(-1px) }
   .btn.sel-month{ background:var(--month-color); color:#fff; border-color:var(--month-color); transform:scale(1.03) }
+  .btn.sel-week{ background:var(--week-color); color:#fff; border-color:var(--week-color); transform:scale(1.03) }
   .btn.sel-day{ background:var(--day-color); color:#fff; border-color:var(--day-color); transform:scale(1.03) }
 
   /* 出題順 */
@@ -109,6 +113,7 @@
     padding:4px 14px; border-radius:999px; opacity:.7;
   }
   .case-badge.month{ background:#dcfce7; color:var(--month-color) }
+  .case-badge.week{ background:#dbeafe; color:var(--week-color) }
   .case-badge.day{ background:#fee2e2; color:var(--day-color) }
 
   /* カード中央 */
@@ -125,6 +130,7 @@
     transition:opacity .08s;
   }
   .glyph.month{ color:var(--month-color) }
+  .glyph.week{ color:var(--week-color) }
   .glyph.day{ color:var(--day-color) }
 
   .back-btn{
@@ -147,6 +153,7 @@
   }
   .yomi.visible{ opacity:1; transform:translateY(0); }
   .yomi.month{ color:var(--month-color) }
+  .yomi.week{ color:var(--week-color) }
   .yomi.day{ color:var(--day-color) }
 
   /* === たてがきモード === */
@@ -216,14 +223,15 @@
     }
     .pc-title{
       text-align:center; font-size:16pt; font-weight:700;
-      margin-bottom:10mm; letter-spacing:.06em;
+      margin-bottom:6mm; letter-spacing:.06em;
     }
-    .pc-section{ margin-bottom:7mm }
+    .pc-section{ margin-bottom:5mm; break-inside:avoid }
     .pc-section-title{
       font-size:12pt; font-weight:700; margin-bottom:3mm;
       padding:2mm 4mm; border-radius:4px;
     }
     .pc-section-title.month{ background:#dcfce7; color:#15803d }
+    .pc-section-title.week{ background:#dbeafe; color:#1d4ed8 }
     .pc-section-title.day{ background:#fee2e2; color:#b91c1c }
     .pc-grid{
       display:grid; gap:2mm;
@@ -231,14 +239,17 @@
     }
     .pc-grid.cols4{ grid-template-columns:repeat(4,1fr) }
     .pc-grid.cols5{ grid-template-columns:repeat(5,1fr) }
+    .pc-grid.cols6{ grid-template-columns:repeat(6,1fr) }
+    .pc-grid.cols7{ grid-template-columns:repeat(7,1fr) }
     .pc-cell{
-      display:flex; align-items:center; gap:4mm;
-      padding:2.5mm 3mm; border:0.5px solid #e5e7eb;
+      display:flex; flex-direction:column; align-items:center; gap:.5mm;
+      padding:2mm 1mm; white-space:nowrap; border:0.5px solid #e5e7eb;
     }
-    .pc-cell .num{ font-size:13pt; font-weight:700; min-width:12mm; color:#1e3a5f }
+    .pc-cell .num{ font-size:13pt; font-weight:700; color:#1e3a5f }
     .pc-cell.month .num{ color:#15803d }
+    .pc-cell.week  .num{ color:#1d4ed8 }
     .pc-cell.day   .num{ color:#b91c1c }
-    .pc-cell .read{ font-size:10pt; color:#374151 }
+    .pc-cell .read{ font-size:9.5pt; color:#374151 }
     .pc-note{
       margin-top:5mm; font-size:9pt; color:#555;
       border-left:3px solid #fbbf24; padding:2mm 4mm; background:#fffbeb;
@@ -327,6 +338,24 @@
       </div>
     </div>
 
+    <!-- 曜日グループ -->
+    <div class="group">
+      <h2>曜日をえらぶ <span>（複数OK）</span></h2>
+      <div class="controls">
+        <button class="ctrl-btn" id="selectAllWeek">ぜんぶ</button>
+        <button class="ctrl-btn clr-all" id="clearAllWeek">クリア</button>
+      </div>
+      <div class="grid-week" id="weekGrid">
+        <button class="btn" data-key="w1" data-type="week"><span class="lbl-num">月曜日</span><span class="lbl-ja">げつようび</span></button>
+        <button class="btn" data-key="w2" data-type="week"><span class="lbl-num">火曜日</span><span class="lbl-ja">かようび</span></button>
+        <button class="btn" data-key="w3" data-type="week"><span class="lbl-num">水曜日</span><span class="lbl-ja">すいようび</span></button>
+        <button class="btn" data-key="w4" data-type="week"><span class="lbl-num">木曜日</span><span class="lbl-ja">もくようび</span></button>
+        <button class="btn" data-key="w5" data-type="week"><span class="lbl-num">金曜日</span><span class="lbl-ja">きんようび</span></button>
+        <button class="btn" data-key="w6" data-type="week"><span class="lbl-num">土曜日</span><span class="lbl-ja">どようび</span></button>
+        <button class="btn" data-key="w7" data-type="week"><span class="lbl-num">日曜日</span><span class="lbl-ja">にちようび</span></button>
+      </div>
+    </div>
+
     <!-- ③ 出題順 -->
     <div class="group">
       <h2>出題順</h2>
@@ -382,6 +411,7 @@
 
   const monthGrid = $('monthGrid');
   const dayGrid   = $('dayGrid');
+  const weekGrid  = $('weekGrid');
   const orderRow  = $('orderRow');
   const startBtn  = $('startBtn');
   const config    = $('config');
@@ -442,6 +472,16 @@
     d31:{q:'３１日', a:'さんじゅういちにち', type:'day'},
   };
 
+  const WEEKS = {
+    w1:{q:'月曜日', a:'げつようび', type:'week'},
+    w2:{q:'火曜日', a:'かようび', type:'week'},
+    w3:{q:'水曜日', a:'すいようび', type:'week'},
+    w4:{q:'木曜日', a:'もくようび', type:'week'},
+    w5:{q:'金曜日', a:'きんようび', type:'week'},
+    w6:{q:'土曜日', a:'どようび', type:'week'},
+    w7:{q:'日曜日', a:'にちようび', type:'week'},
+  };
+
   // とくべつな読み方（例外読み）のキー
   const SPECIAL_DAYS = ['d1','d2','d3','d4','d5','d6','d7','d8','d9','d10','d14','d20','d24'];
 
@@ -455,7 +495,7 @@
   let running      = false;
   let yomiRevealed = false;
 
-  const ALL_DATA = {...MONTHS, ...DAYS};
+  const ALL_DATA = {...MONTHS, ...DAYS, ...WEEKS};
 
   const updateStartEnabled = () => { startBtn.disabled = selectedSet.size === 0; };
 
@@ -476,7 +516,8 @@
     return (t > 1 ? KANSUJI[t] : '') + '十' + KANSUJI[o];
   };
   // 表示する問題文字（よこがき：「１日」、たてがき：「一日」）
-  const labelOf = c => writeMode === 'tate'
+  const labelOf = c => c.type === 'week' ? c.q
+    : writeMode === 'tate'
     ? toKanji(c.n) + (c.type === 'month' ? '月' : '日')
     : c.q;
 
@@ -518,7 +559,7 @@
     const c = deck[index];
     glyph.textContent = labelOf(c);
     glyph.className   = 'glyph ' + c.type;
-    caseBadge.textContent = c.type === 'month' ? '月' : '日付';
+    caseBadge.textContent = {month:'月', day:'日付', week:'曜日'}[c.type];
     caseBadge.className   = 'case-badge ' + c.type;
     yomiRevealed = false;
     yomi.textContent = '';
@@ -625,6 +666,34 @@
     updateStartEnabled();
   });
 
+  // ===== 曜日グループ選択 =====
+  weekGrid.addEventListener('click', e => {
+    const btn = e.target.closest('button.btn'); if(!btn) return;
+    const key = btn.dataset.key;
+    if(selectedSet.has(key)){
+      selectedSet.delete(key);
+      btn.classList.remove('sel-week');
+    }else{
+      selectedSet.add(key);
+      btn.classList.add('sel-week');
+    }
+    updateStartEnabled();
+  });
+  $('selectAllWeek').addEventListener('click', () => {
+    Object.keys(WEEKS).forEach(k => {
+      selectedSet.add(k);
+      weekGrid.querySelector(`[data-key="${k}"]`).classList.add('sel-week');
+    });
+    updateStartEnabled();
+  });
+  $('clearAllWeek').addEventListener('click', () => {
+    Object.keys(WEEKS).forEach(k => {
+      selectedSet.delete(k);
+      weekGrid.querySelector(`[data-key="${k}"]`).classList.remove('sel-week');
+    });
+    updateStartEnabled();
+  });
+
   // ===== 出題順 =====
   orderRow.addEventListener('click', e => {
     const btn = e.target.closest('button.btn'); if(!btn) return;
@@ -640,7 +709,7 @@
     if(selectedSet.size === 0) return;
 
     // 選択されたキーを月→日の順（または追加順）で並べる
-    const allKeys = [...Object.keys(MONTHS), ...Object.keys(DAYS)];
+    const allKeys = [...Object.keys(MONTHS), ...Object.keys(DAYS), ...Object.keys(WEEKS)];
     const keys = allKeys.filter(k => selectedSet.has(k));
     // n：数字（漢数字変換用）。キー m12 → 12、d31 → 31
     let pool = keys.map(k => ({...ALL_DATA[k], n: parseInt(k.slice(1), 10)}));
@@ -740,7 +809,7 @@
   <div class="pc-title">カレンダーの読み方 一覧表</div>
   <div class="pc-section">
     <div class="pc-section-title month">月の読み方</div>
-    <div class="pc-grid cols4">
+    <div class="pc-grid cols6">
       <div class="pc-cell month"><span class="num">１月</span><span class="read">いちがつ</span></div>
       <div class="pc-cell month"><span class="num">２月</span><span class="read">にがつ</span></div>
       <div class="pc-cell month"><span class="num">３月</span><span class="read">さんがつ</span></div>
@@ -789,6 +858,18 @@
       <div class="pc-cell day"><span class="num">２９日</span><span class="read">にじゅうくにち</span></div>
       <div class="pc-cell day"><span class="num">３０日</span><span class="read">さんじゅうにち</span></div>
       <div class="pc-cell day"><span class="num">３１日</span><span class="read">さんじゅういちにち</span></div>
+    </div>
+  </div>
+  <div class="pc-section">
+    <div class="pc-section-title week">曜日の読み方</div>
+    <div class="pc-grid cols7">
+      <div class="pc-cell week"><span class="num">月曜日</span><span class="read">げつようび</span></div>
+      <div class="pc-cell week"><span class="num">火曜日</span><span class="read">かようび</span></div>
+      <div class="pc-cell week"><span class="num">水曜日</span><span class="read">すいようび</span></div>
+      <div class="pc-cell week"><span class="num">木曜日</span><span class="read">もくようび</span></div>
+      <div class="pc-cell week"><span class="num">金曜日</span><span class="read">きんようび</span></div>
+      <div class="pc-cell week"><span class="num">土曜日</span><span class="read">どようび</span></div>
+      <div class="pc-cell week"><span class="num">日曜日</span><span class="read">にちようび</span></div>
     </div>
   </div>
   <div class="pc-note">
